@@ -1,0 +1,4 @@
+cbuild-set:
+  generated-by: csolution version 2.16.1+p1-g25e5e3af
+  contexts:
+    - context: BITMAP.Debug+ITSboard
