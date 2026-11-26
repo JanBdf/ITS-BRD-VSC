@@ -68,7 +68,7 @@ void show_uncompressed(BITMAPINFOHEADER* info_hdr) {
 
 void show_compressed(BITMAPINFOHEADER* info_hdr) {
    int x = 0;
-   int y = 0;
+   int y = LCD_HEIGHT - 1;
 
    while (true) {
       uint8_t amount = nxt_chr();
@@ -84,14 +84,14 @@ void show_compressed(BITMAPINFOHEADER* info_hdr) {
          int postbyte = nxt_chr();
          switch (postbyte) {
             case 0: // EOL
-               y++;
+               y--;
                x = 0;
                break;
             case 1: // EOF
                return;
             case 2: // Delta
                x += nxt_chr();
-               y += nxt_chr();
+               y -= nxt_chr();
                break;
             default: // Absolute mode
                for (int i=0; i<postbyte; i++) {
