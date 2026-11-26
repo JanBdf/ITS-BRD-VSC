@@ -207,6 +207,7 @@ project:
         - file: Src/usbd_conf.c
         - file: Src/usbd_desc.c
         - file: Src/bitmap.c
+        - file: Src/bitmap_error.c
 
 
   components:

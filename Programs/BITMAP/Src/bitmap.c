@@ -48,22 +48,29 @@ void read_palette(int amount) {
 }
 
 void show_uncompressed(BITMAPINFOHEADER* info_hdr) {
-      for (int y=info_hdr->biHeight; y>0; y--) {
-         for (int x=0; x<info_hdr->biWidth; x++) {
+    int row_width = (((info_hdr->biWidth * info_hdr->biBitCount) + 31) / 32) * 4;
+    int row_padding = row_width - info_hdr->biWidth;
+
+    for (int y=info_hdr->biHeight; y>0; y--) {
+        for (int x=0; x<info_hdr->biWidth; x++) {
             COLOR color;
 
             if (info_hdr->biBitCount == 24) {
-               RGBTRIPLE triple;
-               read_triple(&triple);
-               color = calc_color(&triple);
+            RGBTRIPLE triple;
+            read_triple(&triple);
+            color = calc_color(&triple);
             } else {
-               color = get_palette_color(nxt_chr());
+            color = get_palette_color(nxt_chr());
             }
 
             Coordinate coord = {x, y-1};
             GUI_drawPoint(coord, color, DOT_PIXEL_1X1, DOT_FILL_AROUND);
-         }
-      }
+        }
+
+        for (int i=0; i<row_padding; i++) {
+            nxt_chr(); // Skip padding
+        }
+    }
 }
 
 void show_compressed(BITMAPINFOHEADER* info_hdr) {

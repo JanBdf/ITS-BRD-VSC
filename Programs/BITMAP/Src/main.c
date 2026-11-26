@@ -32,10 +32,12 @@
 #include "init.h"
 #include "input.h"        /* ask_transport, init_input */
 #include "usb_clock_config.h"
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <timer.h>
 #include "bitmap.h"
+#include "bitmap_error.h"
 
 /**
  * @brief  Main program
@@ -77,23 +79,27 @@ int main(void) {
       get_info_hdr(&info_hdr);
       get_file_hdr(&file_hdr);
 
-      if (info_hdr.biBitCount == 8) {
+      if (info_hdr.biBitCount == BI_8_BIT) { // Map stored indices
          read_palette((int)info_hdr.biClrUsed);
       }
 
       // uint32_t offset = file_hdr.bfOffBits 
       // - sizeof(BITMAPFILEHEADER) 
       // - info_hdr.biSize
-      // - (info_hdr.biClrUsed * 4);
+      // - (info_hdr.biClrUsed * 4); // TODO: Do conversion from 0 to 256 outside method call
 
       // for (uint32_t i=0; i<offset; i++) {
       //    nxt_chr();
       // }
 
+      GUI_clear(BLACK);
+
       if (info_hdr.biCompression == BI_RGB) {
          show_uncompressed(&info_hdr);
-      } else { // BI_RLE8
+      } else if (info_hdr.biCompression == BI_RLE8) {
          show_compressed(&info_hdr);
+      } else {
+         print_error("Unknown Format");
       }
 
       wait_for_s_i(BUTTON_S5);
