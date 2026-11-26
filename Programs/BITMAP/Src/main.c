@@ -23,6 +23,7 @@
 #include "BMP_types.h"
 #include "LCD_GUI.h"
 #include "LCD_Touch.h"
+#include "LCD_general.h"
 #include "error.h"
 #include "errorhandler.h" /* EOK */
 #include "fileHeader.h"   /* input_file_header */
@@ -32,6 +33,7 @@
 #include "input.h"        /* ask_transport, init_input */
 #include "usb_clock_config.h"
 #include <stdint.h>
+#include <stdio.h>
 #include <timer.h>
 
 static int palette_size;
@@ -60,6 +62,80 @@ static void read_triple(RGBTRIPLE* triple) {
 static void read_quad(RGBQUAD* quad) {
    read_triple((RGBTRIPLE*)quad);
    quad->rgbReserved = nxt_chr();
+}
+
+static void read_palette(int amount) {
+   RGBQUAD quad;
+
+   if (amount == 0) {
+      amount = 256;
+   }
+
+   for (int palette_idx=0; palette_idx<amount; palette_idx++) {
+      read_quad(&quad);
+      palette[palette_idx] = quad;
+   }
+}
+
+static void show_uncompressed(BITMAPINFOHEADER* info_hdr) {
+      for (int y=info_hdr->biHeight; y>0; y--) {
+         for (int x=0; x<info_hdr->biWidth; x++) {
+            COLOR color;
+
+            if (info_hdr->biBitCount == 24) {
+               RGBTRIPLE triple;
+               read_triple(&triple);
+               color = calc_color(&triple);
+            } else {
+               color = get_palette_color(nxt_chr());
+            }
+
+            Coordinate coord = {x, y-1};
+            GUI_drawPoint(coord, color, DOT_PIXEL_1X1, DOT_FILL_AROUND);
+         }
+      }
+}
+
+static void show_compressed(BITMAPINFOHEADER* info_hdr) {
+   int x = 0;
+   int y = 0;
+
+   while (true) {
+      uint8_t amount = nxt_chr();
+
+      if (amount > 0) {
+         COLOR color = get_palette_color(nxt_chr());
+
+         for (int i=0; i<amount; i++) {
+            Coordinate coord = {x++, y};
+            GUI_drawPoint(coord, color, DOT_PIXEL_1X1, DOT_FILL_AROUND);
+         }
+      } else {
+         int postbyte = nxt_chr();
+         switch (postbyte) {
+            case 0: // EOL
+               y++;
+               x = 0;
+               break;
+            case 1: // EOF
+               return;
+            case 2: // Delta
+               x += nxt_chr();
+               y += nxt_chr();
+               break;
+            default: // Absolute mode
+               for (int i=0; i<postbyte; i++) {
+                  COLOR color = get_palette_color(nxt_chr());
+                  Coordinate coord = {x++, y};
+                  GUI_drawPoint(coord, color, DOT_PIXEL_1X1, DOT_FILL_AROUND);
+               }
+               if ((postbyte % 2) == 1) {
+                  nxt_chr(); // Align to word boundary
+               }
+               break;
+         }
+      }
+   }
 }
 
 /**
@@ -98,32 +174,27 @@ int main(void) {
       }
 
       BITMAPINFOHEADER info_hdr;
+      BITMAPFILEHEADER file_hdr;
       get_info_hdr(&info_hdr);
+      get_file_hdr(&file_hdr);
 
       if (info_hdr.biBitCount == 8) {
-         RGBQUAD quad;
-
-         for (uint32_t palette_idx=0; palette_idx<info_hdr.biClrUsed; palette_idx++) {
-            read_quad(&quad);
-            palette[palette_idx] = quad;
-         }
+         read_palette((int)info_hdr.biClrUsed);
       }
 
-      for (int y=info_hdr.biHeight; y>0; y--) {
-         for (int x=0; x<info_hdr.biWidth; x++) {
-            COLOR color;
+      // uint32_t offset = file_hdr.bfOffBits 
+      // - sizeof(BITMAPFILEHEADER) 
+      // - info_hdr.biSize
+      // - (info_hdr.biClrUsed * 4);
 
-            if (info_hdr.biBitCount == 24) {
-               RGBTRIPLE triple;
-               read_triple(&triple);
-               color = calc_color(&triple);
-            } else {
-               color = get_palette_color(nxt_chr());
-            }
+      // for (uint32_t i=0; i<offset; i++) {
+      //    nxt_chr();
+      // }
 
-            Coordinate coord = {x, y-1};
-            GUI_drawPoint(coord, color, DOT_PIXEL_1X1, DOT_FILL_AROUND);
-         }
+      if (info_hdr.biCompression == BI_RGB) {
+         show_uncompressed(&info_hdr);
+      } else { // BI_RLE8
+         show_compressed(&info_hdr);
       }
 
       wait_for_s_i(BUTTON_S5);
