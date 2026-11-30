@@ -49,7 +49,7 @@ void read_palette(int amount) {
 
 void show_uncompressed(BITMAPINFOHEADER* info_hdr) {
     int row_width = (((info_hdr->biWidth * info_hdr->biBitCount) + 31) / 32) * 4;
-    int row_padding = row_width - info_hdr->biWidth;
+    int row_padding = row_width - (info_hdr->biWidth * 3);
 
     for (int y=info_hdr->biHeight; y>0; y--) {
         for (int x=0; x<info_hdr->biWidth; x++) {
