@@ -18,15 +18,19 @@
 #define MATH_5_TO_8_BITS 8
 #define MATH_6_TO_8_BITS 4
 
-static int palette_size;
-static RGBQUAD palette[MAX_PALETTE_SIZE];
-static RGBTRIPLE imgLineBuf[LCD_WIDTH * BOX_SCALING_SIZE];
-static RGBTRIPLE boxAlgBuf[BOX_SCALING_SIZE][LCD_WIDTH];
-static COLOR lcdLineBuf[LCD_WIDTH];
+typedef struct {
+   uint32_t red;
+   uint32_t green;
+   uint32_t blue;
+} rgb_triple_32_t;
 
-static int imgX;
-static int lcdY;
-static int imgY;
+static RGBQUAD palette[MAX_PALETTE_SIZE];
+static rgb_triple_32_t box_acc_buf[LCD_WIDTH];
+static COLOR lcd_line_buf[LCD_WIDTH];
+
+static int img_x;
+static int img_y;
+static int lcd_y;
 static int box_size;
 
 static COLOR calc_color(RGBTRIPLE* triple) {
@@ -44,9 +48,9 @@ static RGBTRIPLE get_palette_color(int index) {
 }
 
 static void read_triple(RGBTRIPLE* triple) {
-   triple->rgbtBlue = nxt_chr();
+   triple->rgbtBlue  = nxt_chr();
    triple->rgbtGreen = nxt_chr();
-   triple->rgbtRed = nxt_chr();
+   triple->rgbtRed   = nxt_chr();
 }
 
 static void read_quad(RGBQUAD* quad) {
@@ -68,80 +72,58 @@ void read_palette(int amount) {
 }
 
 void clear_line_buf() {
-   memset(imgLineBuf, 0, sizeof(imgLineBuf));
+   memset(box_acc_buf, 0, sizeof(box_acc_buf));
+}
+
+void add_to_acc(RGBTRIPLE color) {
+   rgb_triple_32_t* triple = &box_acc_buf[img_x / box_size];
+   triple->red   += color.rgbtRed;
+   triple->green += color.rgbtGreen;
+   triple->blue  += color.rgbtBlue;
 }
 
 void flush_box() {
    for (int line_idx=0; line_idx<LCD_WIDTH; line_idx++) {
-      uint16_t total_r = 0;
-      uint16_t total_g = 0;
-      uint16_t total_b = 0;
-
-      for (int box_y=0; box_y<box_size; box_y++) {
-         RGBTRIPLE* pixel = &boxAlgBuf[box_y][line_idx];
-         total_b += pixel->rgbtBlue;
-         total_g += pixel->rgbtGreen;
-         total_r += pixel->rgbtRed;
-      }
+      rgb_triple_32_t* total = &box_acc_buf[line_idx];
+      uint32_t coeff = (uint32_t)(box_size * box_size);
 
       RGBTRIPLE avg = {
-         total_b / box_size,
-         total_g / box_size,
-         total_r / box_size,
+         total->blue  / coeff,
+         total->green / coeff,
+         total->red   / coeff,
       };
-      lcdLineBuf[line_idx] = calc_color(&avg);
+
+      lcd_line_buf[line_idx] = calc_color(&avg);
    }
 
-   lcdY++;
-   Coordinate coord = {0, LCD_HEIGHT - lcdY};
-   GUI_WriteLine(coord, LCD_WIDTH, lcdLineBuf);
+   lcd_y++;
+   Coordinate coord = {0, LCD_HEIGHT - lcd_y};
+   GUI_WriteLine(coord, LCD_WIDTH, lcd_line_buf);
 }
 
-void flush_line() {
-   for (int line_idx=0; line_idx<LCD_WIDTH; line_idx++) {
-      uint16_t total_r = 0;
-      uint16_t total_g = 0;
-      uint16_t total_b = 0;
-
-      for (int box_x=0; box_x<box_size; box_x++) {
-         int abs_x = (line_idx * box_size) + box_x;
-         RGBTRIPLE* pixel = &imgLineBuf[abs_x];
-         total_b += pixel->rgbtBlue;
-         total_g += pixel->rgbtGreen;
-         total_r += pixel->rgbtRed;
-      }
-
-      RGBTRIPLE avg = {
-         total_b / box_size,
-         total_g / box_size,
-         total_r / box_size,
-      };
-      boxAlgBuf[imgY % box_size][line_idx] = avg;
-   }
-
-   clear_line_buf();
-
-   if (((imgY + 1) % box_size) == 0) {
+void flush_line(bool force) {
+   if (force || (((img_y + 1) % box_size) == 0)) {
       flush_box();
+      clear_line_buf();
    }
 }
 
 static void calc_scale(BITMAPINFOHEADER* info_hdr) {
-   double scaleX = (double)LCD_WIDTH / info_hdr->biWidth;
-   double scaleY = (double)LCD_HEIGHT / info_hdr->biHeight;
-   double scale = MIN(scaleX, scaleY);
+   double scale_x = (double)LCD_WIDTH / info_hdr->biWidth;
+   double scale_y = (double)LCD_HEIGHT / info_hdr->biHeight;
+   double scale = MIN(scale_x, scale_y);
    box_size = ceil((double)1.0F / scale); // TODO check box_size > BOX_SCALING_SIZE
 }
 
 void show_uncompressed(BITMAPINFOHEADER* info_hdr) {
    calc_scale(info_hdr);
 
-   int row_width = (((info_hdr->biWidth * info_hdr->biBitCount) + 31) / 32) * 4;
-   int row_padding = row_width - (info_hdr->biWidth * (info_hdr->biBitCount / 8));
+   int row_width = (((info_hdr->biWidth * info_hdr->biBitCount) + 31) / 32) * 4;   // NOLINT
+   int row_padding = row_width - (info_hdr->biWidth * (info_hdr->biBitCount / 8)); // NOLINT
    
-   lcdY = 0;
-   for (imgY=0; imgY<info_hdr->biHeight; imgY++) {
-      for (imgX=0; imgX<info_hdr->biWidth; imgX++) {
+   lcd_y = 0;
+   for (img_y=0; img_y<info_hdr->biHeight; img_y++) {
+      for (img_x=0; img_x<info_hdr->biWidth; img_x++) {
          RGBTRIPLE triple;
 
          if (info_hdr->biBitCount == BI_24_BIT) {
@@ -150,43 +132,53 @@ void show_uncompressed(BITMAPINFOHEADER* info_hdr) {
             triple = get_palette_color(nxt_chr());
          }
 
-         imgLineBuf[imgX] = triple;
+         add_to_acc(triple);
       }
 
-      flush_line();
+      flush_line(false);
 
       for (int i=0; i<row_padding; i++) {
          nxt_chr(); // Skip padding
       }
    }
+
+   if ((img_y % box_size) != 0) {
+      flush_line(true);
+   }
 }
 
-static void comp_handle_EOL() {
-   flush_line();
-   imgY++;
-   imgX = 0;
+static void comp_handle_eol() {
+   flush_line(false);
+   img_y++;
+   img_x = 0;
 }
 
-static void comp_handle_EOF() {
-   if (imgX > 0) {
-      flush_line();
+static void comp_handle_eof() {
+   if ((img_y % box_size) != 0) {
+      flush_line(true);
    }
 }
 
 static void comp_handle_delta() {
-   imgX += nxt_chr();
+   img_x += nxt_chr();
    int delta_y = nxt_chr();
 
-   if (delta_y != 0) {
-      flush_line();
-      imgY += delta_y;
+   if (delta_y != 0) { // TODO: Double check logic
+      int old_box = img_y / box_size;
+      img_y += delta_y;
+      int new_box = img_y / box_size;
+      if (new_box > old_box) {
+         flush_line(true);
+         lcd_y += (new_box - old_box - 1);
+      }
    }
 }
 
 static void comp_handle_absolute(int amount) {
    for (int i=0; i<amount; i++) {
       RGBTRIPLE triple = get_palette_color(nxt_chr());
-      imgLineBuf[imgX++] = triple;
+      add_to_acc(triple);
+      img_x++;
    }
 
    if ((amount % 2) == 1) {
@@ -198,16 +190,17 @@ static void comp_handle_encoded(int amount) {
    RGBTRIPLE triple = get_palette_color(nxt_chr());
 
    for (int i=0; i<amount; i++) { // TODO: Check oob
-      imgLineBuf[imgX++] = triple;
+      add_to_acc(triple);
+      img_x++;
    }
 }
 
 void show_compressed(BITMAPINFOHEADER* info_hdr) {
    calc_scale(info_hdr);
 
-   imgY = 0;
-   imgX = 0;
-   lcdY = 0;
+   img_y = 0;
+   img_x = 0;
+   lcd_y = 0;
 
    while (true) {
       uint8_t amount = nxt_chr();
@@ -221,10 +214,10 @@ void show_compressed(BITMAPINFOHEADER* info_hdr) {
       int postbyte = nxt_chr();
       switch (postbyte) {
          case 0: // EOL
-            comp_handle_EOL();
+            comp_handle_eol();
             break;
          case 1: // EOF
-            comp_handle_EOF();
+            comp_handle_eof();
             return;
          case 2: // Delta
             comp_handle_delta();
