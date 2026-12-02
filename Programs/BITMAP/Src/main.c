@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
- * @file    main.c  --  Starthilfe zur BITMAP-Uebung
- * @brief   Rahmenprogramm, das den Studierenden als Starthilfe uebergeben wird. 
+ * @file    main.c  --  Hauptprogramm für BITMAP Projekt
+ * @brief   Hauptschleife, die BITMAP Bilder empfängt und anzeigt.
  *
  *          Diese Version leistet bereits:
  *            1. Transport waehlen (S7/PF7 = USB-CDC, S6/PF6 = UART-via-USB)
@@ -37,7 +37,6 @@
 #include <stdio.h>
 #include <timer.h>
 #include "bitmap.h"
-#include "bitmap_error.h"
 
 /**
  * @brief  Main program
@@ -72,6 +71,7 @@ int main(void) {
             die laufende Operation abgebrochen; Meldung stehen lassen, erst
             S5 (PF5) fordert die naechste Datei an. */
          wait_for_s_i(BUTTON_S5);
+         continue;
       }
 
       BITMAPINFOHEADER info_hdr;
@@ -79,29 +79,7 @@ int main(void) {
       get_info_hdr(&info_hdr);
       get_file_hdr(&file_hdr);
 
-      if (info_hdr.biBitCount == BI_8_BIT) { // Map stored indices
-         read_palette((int)info_hdr.biClrUsed);
-      }
-
-      // uint32_t offset = file_hdr.bfOffBits 
-      // - sizeof(BITMAPFILEHEADER) 
-      // - info_hdr.biSize
-      // - (info_hdr.biClrUsed * 4); // TODO: Do conversion from 0 to 256 outside method call
-
-      // for (uint32_t i=0; i<offset; i++) {
-      //    nxt_chr();
-      // }
-
-      GUI_clear(BLACK);
-
-      if (info_hdr.biCompression == BI_RGB) {
-         show_uncompressed(&info_hdr);
-      } else if (info_hdr.biCompression == BI_RLE8) {
-         show_compressed(&info_hdr);
-      } else {
-         print_error("Unknown Format");
-      }
-
+      display_image(&file_hdr, &info_hdr);
       wait_for_s_i(BUTTON_S5);
    }
 }

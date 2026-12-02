@@ -5,9 +5,10 @@
 
 #define BI_8_BIT 8
 #define BI_24_BIT 24
+#define MAX_PALETTE_SIZE 256
 
-void read_palette(int amount);
-void show_uncompressed(BITMAPINFOHEADER* info_hdr);
-void show_compressed(BITMAPINFOHEADER* info_hdr);
+typedef int err_t;
+
+err_t display_image(BITMAPFILEHEADER* file_hdr, BITMAPINFOHEADER* info_hdr);
 
 #endif // BITMAP_H
