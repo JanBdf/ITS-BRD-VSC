@@ -1,8 +1,8 @@
 /**
  ******************************************************************************
  * @file    main.c
- * @author  Franz Korf
- * @brief   Kleines Testprogramm fuer neu erstelle Fonts.
+ * @author  Jan Bittendorf
+ * @brief   Displays temperature from multiple one wire DS18B20 sensors.
  ******************************************************************************
  */
 /* Includes ------------------------------------------------------------------*/
