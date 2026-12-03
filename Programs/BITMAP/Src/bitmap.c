@@ -18,11 +18,11 @@
 #include <string.h>
 #include <timer.h>
 
-#define RGB_OFFSET_R 11
-#define RGB_OFFSET_G 5
-#define RGB_OFFSET_B 0
-#define MATH_5_TO_8_BITS 8
-#define MATH_6_TO_8_BITS 4
+#define RGB_OFFSET_R 11U
+#define RGB_OFFSET_G 5U
+#define RGB_OFFSET_B 0U
+#define MATH_5_TO_8_BITS 8U
+#define MATH_6_TO_8_BITS 4U
 
 /**
 * RGB triple with 32 bit color components for color summation
@@ -171,7 +171,7 @@ err_t uncomp_next_pixel(WORD bit_count) {
    return EOK;
 }
 
-err_t show_uncompressed(BITMAPINFOHEADER* info_hdr) {
+err_t show_uncompressed(BITMAPINFOHEADER* info_hdr) { // NOLINT(readability-function-cognitive-complexity)
    calc_scale(info_hdr);
 
    // Calculate row padding in bytes to align with 4 byte boundary
@@ -312,7 +312,7 @@ err_t show_compressed(BITMAPINFOHEADER* info_hdr) {
    return EOK;
 }
 
-err_t display_image(BITMAPFILEHEADER* file_hdr, BITMAPINFOHEADER* info_hdr) {
+err_t display_image(BITMAPFILEHEADER* file_hdr, BITMAPINFOHEADER* info_hdr) { // NOLINT(readability-function-cognitive-complexity)
    curr_file_hdr = file_hdr;
    curr_info_hdr = info_hdr;
    
