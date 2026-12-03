@@ -325,7 +325,7 @@ err_t display_image(BITMAPFILEHEADER* file_hdr, BITMAPINFOHEADER* info_hdr) { //
 
    if (info_hdr->biBitCount == BI_8_BIT) {
       palette_size = info_hdr->biClrUsed;
-      palette_size =(palette_size == 0) ? MAX_PALETTE_SIZE : palette_size;
+      palette_size = (palette_size == 0) ? MAX_PALETTE_SIZE : palette_size;
 
       RETURN_ON_ERROR(read_palette((int)palette_size));
    }
