@@ -51,22 +51,37 @@ typedef struct {
 #define CMD_CONVERT_T  0x44
 #define CMD_SCRATCHPAD 0xBE
 
-sensor_rom_t sensor_rom;
+static const sensor_rom_t KNOWN_SENSORS[4] = {
+   {0x28, {0x62, 0xD3, 0x54, 0x0F, 0x00, 0x00}, 0x2A},
+   {0x28, {0x02, 0xC1, 0x54, 0x0F, 0x00, 0x00}, 0x16},
+   {0x28, {0x24, 0xDC, 0x54, 0x0F, 0x00, 0x00}, 0x82},
+   {0x28, {0x62, 0x90, 0x54, 0x0F, 0x00, 0x00}, 0x8D},
+};
+static sensor_rom_t sensor_rom;
+
+void print_hex_arr(const void* buf, size_t size) {
+   for (size_t idx=0; idx<size; idx++) {
+      printf("%02X ", ((uint8_t*)buf)[idx]);
+   }
+   printf("\n");
+}
 
 void get_sensor_info() {
    ow_write_byte(CMD_ROM_READ);
    ow_read_into((uint8_t*)&sensor_rom, sizeof(sensor_rom_t));
+
+   print_hex_arr(&sensor_rom, sizeof(sensor_rom_t));
 
    if (calc_crc((uint8_t*)&sensor_rom, sizeof(sensor_rom_t))) {
       printf("CRC MISMATCH\n");
    }
 }
 
-uint32_t meassure_temp() {
+uint32_t meassure_temp(const sensor_rom_t* sensor) {
    ow_reset();
 
    ow_write_byte(CMD_ROM_MATCH);
-   ow_write_from((uint8_t*)&sensor_rom, sizeof(sensor_rom_t));
+   ow_write_from((uint8_t*)sensor, sizeof(sensor_rom_t));
 
    ow_write_byte(CMD_CONVERT_T);
    ow_set_power_mode(true);
@@ -76,13 +91,13 @@ uint32_t meassure_temp() {
    ow_reset();
 
    ow_write_byte(CMD_ROM_MATCH);
-   ow_write_from((uint8_t*)&sensor_rom, sizeof(sensor_rom_t));
+   ow_write_from((uint8_t*)sensor, sizeof(sensor_rom_t));
 
    ow_write_byte(CMD_SCRATCHPAD);
    sensor_scratchpad_t scratchpad;
    ow_read_into((uint8_t*)&scratchpad, sizeof(sensor_scratchpad_t));
 
-   printf("Temp: %.02f°C\n", (double)((scratchpad.temp_msb << BITS_PER_BYTE) | scratchpad.temp_lsb) / TEMP_FACTOR);
+   printf("%.02f\t", (double)((scratchpad.temp_msb << BITS_PER_BYTE) | scratchpad.temp_lsb) / TEMP_FACTOR);
 
    return 0;
 }
@@ -95,16 +110,22 @@ int main(void) {
    initTimer();
    ow_init();
 
-   if (!ow_reset()) {
-      printf("No sensors attached!\n");
-   } else {
-      get_sensor_info();
-   }
+   // const int POLL_DELAY = 1000;
 
-   const int POLL_DELAY = 1000;
+   // if (!ow_reset()) {
+   //    printf("No sensors attached!\n");
+   //    while(1) {
+   //       HAL_Delay(POLL_DELAY);
+   //    }
+   // }
+
+   //get_sensor_info();
+
    while (1) {
-      meassure_temp();
-      //HAL_Delay(POLL_DELAY);
+      for (size_t idx=0; idx<(sizeof(KNOWN_SENSORS) / sizeof(KNOWN_SENSORS[0])); idx++) {
+         meassure_temp(&KNOWN_SENSORS[idx]);
+      }
+      printf("\n");
    }
 }
 
