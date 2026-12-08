@@ -180,6 +180,10 @@ project:
     - group: Program/User/Src
       files:
         - file: Src/main.c
+        - file: Src/onewire.c
+        - file: Src/crc.c
+        - file: Src/io.c
+        - file: Src/error_handler.c
 
 
   components:
