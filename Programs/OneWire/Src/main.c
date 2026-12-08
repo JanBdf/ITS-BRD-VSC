@@ -16,30 +16,48 @@
 #include "timer.h"
 #include "onewire.h"
 #include "stdio.h"
+#include <stddef.h>
 #include <stdint.h>
 #include "crc.h"
 #include "error.h"
 
 #define SERIAL_LENGTH 6
+#define CONVERSION_TIME 760
+#define BITS_PER_BYTE 8
+#define TEMP_FACTOR 16.0F
 
 typedef struct {
    uint8_t family_code;
    uint8_t serial_number[SERIAL_LENGTH];
    uint8_t check_sum;
-} sensor_info_t;
+} sensor_rom_t;
+
+typedef struct {
+   uint8_t temp_lsb;
+   uint8_t temp_msb;
+   uint8_t th_reg;
+   uint8_t tl_reg;
+   uint8_t config_reg;
+   uint8_t reserved_ffh;
+   uint8_t reserved_none;
+   uint8_t reserved_10h;
+   uint8_t check_sum;
+} sensor_scratchpad_t;
 
 #define CMD_ROM_READ   0x33
 #define CMD_ROM_MATCH  0x55
+#define CMD_ROM_SKIP   0xCC
+#define CMD_ROM_SEARCH 0xF0
 #define CMD_CONVERT_T  0x44
 #define CMD_SCRATCHPAD 0xBE
 
-sensor_info_t sensor_info;
+sensor_rom_t sensor_rom;
 
 void get_sensor_info() {
    ow_write_byte(CMD_ROM_READ);
-   ow_read_into((uint8_t*)&sensor_info, sizeof(sensor_info_t));
+   ow_read_into((uint8_t*)&sensor_rom, sizeof(sensor_rom_t));
 
-   if (calc_crc((uint8_t*)&sensor_info, sizeof(sensor_info_t))) {
+   if (calc_crc((uint8_t*)&sensor_rom, sizeof(sensor_rom_t))) {
       printf("CRC MISMATCH\n");
    }
 }
@@ -48,29 +66,24 @@ uint32_t meassure_temp() {
    ow_reset();
 
    ow_write_byte(CMD_ROM_MATCH);
-   ow_write_from((uint8_t*)&sensor_info, sizeof(sensor_info_t));
+   ow_write_from((uint8_t*)&sensor_rom, sizeof(sensor_rom_t));
 
    ow_write_byte(CMD_CONVERT_T);
    ow_set_power_mode(true);
-   delay(760);
+   delay(CONVERSION_TIME);
    ow_set_power_mode(false);
 
    ow_reset();
 
    ow_write_byte(CMD_ROM_MATCH);
-   ow_write_from((uint8_t*)&sensor_info, sizeof(sensor_info_t));
+   ow_write_from((uint8_t*)&sensor_rom, sizeof(sensor_rom_t));
 
    ow_write_byte(CMD_SCRATCHPAD);
+   sensor_scratchpad_t scratchpad;
+   ow_read_into((uint8_t*)&scratchpad, sizeof(sensor_scratchpad_t));
 
-   const int SCRATCHPAD_SIZE = 9;
-   uint8_t scratchpad[SCRATCHPAD_SIZE];
-   ow_read_into(scratchpad, sizeof(scratchpad));
+   printf("Temp: %.02f°C\n", (double)((scratchpad.temp_msb << BITS_PER_BYTE) | scratchpad.temp_lsb) / TEMP_FACTOR);
 
-   for (int idx=0; idx<SCRATCHPAD_SIZE; idx++) {
-      printf("%02X ", scratchpad[idx]);
-   }
-
-   printf("\n");
    return 0;
 }
 
@@ -86,12 +99,12 @@ int main(void) {
       printf("No sensors attached!\n");
    } else {
       get_sensor_info();
-      meassure_temp();
    }
 
-   const int POLL_DELAY = 10000;
+   const int POLL_DELAY = 1000;
    while (1) {
-      HAL_Delay(POLL_DELAY);
+      meassure_temp();
+      //HAL_Delay(POLL_DELAY);
    }
 }
 
