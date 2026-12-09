@@ -55,13 +55,7 @@ typedef struct {
 #define MAX_DEVICE_COUNT 8
 
 static int num_sensors;
-static sensor_rom_t KNOWN_SENSORS[MAX_DEVICE_COUNT];
-// = {
-//    {0x28, {0x62, 0xD3, 0x54, 0x0F, 0x00, 0x00}, 0x2A},
-//    {0x28, {0x02, 0xC1, 0x54, 0x0F, 0x00, 0x00}, 0x16},
-//    {0x28, {0x24, 0xDC, 0x54, 0x0F, 0x00, 0x00}, 0x82},
-//    {0x28, {0x62, 0x90, 0x54, 0x0F, 0x00, 0x00}, 0x8D},
-// };
+static sensor_rom_t know_sensors[MAX_DEVICE_COUNT];
 
 void print_hex_arr(const void* buf, size_t size) {
    for (size_t idx=0; idx<size; idx++) {
@@ -69,17 +63,6 @@ void print_hex_arr(const void* buf, size_t size) {
    }
    printf("\n");
 }
-
-// void get_sensor_info() {
-//    ow_write_byte(CMD_ROM_READ);
-//    ow_read_into((uint8_t*)&sensor_rom, sizeof(sensor_rom_t));
-
-//    print_hex_arr(&sensor_rom, sizeof(sensor_rom_t));
-
-//    if (calc_crc((uint8_t*)&sensor_rom, sizeof(sensor_rom_t))) {
-//       printf("CRC MISMATCH\n");
-//    }
-// }
 
 uint32_t meassure_temp(const sensor_rom_t* sensor) {
    ow_reset();
@@ -137,7 +120,6 @@ void perform_tree_search() {
                branch_idx = bit_idx;
             }
          } else if (inv) { // Only 0s left
-            // branch_state &= ~(1ULL << bit_idx);
             if (branch_idx == 0) {
                branch_idx = bit_idx;
             }
@@ -150,9 +132,9 @@ void perform_tree_search() {
 
       if (sensor_left) {
          uint64_t id = ((uint64_t)__RBIT((uint32_t)branch_state) << 32) | __RBIT((uint32_t)(branch_state >> 32));
-         *(uint64_t*)&KNOWN_SENSORS[num_sensors] = id;
+         *(uint64_t*)&know_sensors[num_sensors] = id;
          printf("Found sensor: ");
-         print_hex_arr(&KNOWN_SENSORS[num_sensors++], sizeof(KNOWN_SENSORS[0]));
+         print_hex_arr(&know_sensors[num_sensors++], sizeof(know_sensors[0]));
 
          if (num_sensors >= MAX_DEVICE_COUNT) {
             printf("Max number of devices reached\n");
@@ -180,21 +162,13 @@ int main(void) {
 
    const int POLL_DELAY = 1000;
 
-   // if (!ow_reset()) {
-   //    printf("No sensors attached!\n");
-   //    while(1) {
-   //       HAL_Delay(POLL_DELAY);
-   //    }
-   // }
-
-   //get_sensor_info();
    perform_tree_search();
 
    printf("Done searching\n");
 
    while (1) {
       for (int idx=0; idx<num_sensors; idx++) {
-         meassure_temp(&KNOWN_SENSORS[idx]);
+         meassure_temp(&know_sensors[idx]);
       }
       printf("\n");
       HAL_Delay(POLL_DELAY);
