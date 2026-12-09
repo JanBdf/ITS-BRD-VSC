@@ -102,6 +102,76 @@ uint32_t meassure_temp(const sensor_rom_t* sensor) {
    return 0;
 }
 
+uint64_t flip_bytes(uint64_t value) {
+   for (int i=0; i<8; i++) {
+      uint16_t byte = (value >> (i * 8)) & 0xFF;
+      value &= ~(0xFFULL << (i * 8));
+      
+      for (int ii=0; ii<8; ii++) {
+         byte |= ((byte >> ii) & 1) << (15 - ii);
+      }
+      
+      value |= (uint64_t)(byte >> 8) << (i * 8);
+   }
+
+   return value;
+}
+
+void perform_tree_search() {
+   uint64_t branch_state = 0;
+
+   while (true) {
+      if (!ow_reset()) {
+         printf("No sensors attached!\n");
+         break;
+      }
+
+      ow_write_byte(CMD_ROM_SEARCH);
+
+      bool sensor_left = true;
+      int branch_idx = 0;
+
+      for (int bit_idx=63; bit_idx>=0; bit_idx--) {
+         uint8_t bit = ow_read_bit();
+         uint8_t inv = ow_read_bit();
+
+         if (bit && inv) { // No one left
+            branch_state |= UINT64_MAX >> (63 - branch_idx);
+            sensor_left = false;
+            break;
+         } 
+         
+         if (bit) { // Only 1s left
+            branch_state |= 1ULL << bit_idx;
+            if (branch_idx == 0) {
+               branch_idx = bit_idx;
+            }
+         } else if (inv) { // Only 0s left
+            // branch_state &= ~(1ULL << bit_idx);
+            if (branch_idx == 0) {
+               branch_idx = bit_idx;
+            }
+         } else { // Both left
+            branch_idx = 0;
+         }
+
+         ow_write_bit((branch_state >> bit_idx) & 1);
+      }
+
+      if (sensor_left) {
+         uint64_t id = flip_bytes(branch_state);
+         printf("Found sensor: %08X%08X\n", (uint32_t)(id >> 32), (uint32_t)(id & UINT32_MAX));
+         branch_state |= UINT64_MAX >> (63 - branch_idx);
+      }
+
+      branch_state++;
+
+      if (branch_state == 0) {
+         break;
+      }
+   }
+}
+
 int main(void) {
    initITSboard(); // Initialisierung des ITS Boards
 
@@ -110,7 +180,7 @@ int main(void) {
    initTimer();
    ow_init();
 
-   // const int POLL_DELAY = 1000;
+   const int POLL_DELAY = 1000;
 
    // if (!ow_reset()) {
    //    printf("No sensors attached!\n");
@@ -120,12 +190,16 @@ int main(void) {
    // }
 
    //get_sensor_info();
+   perform_tree_search();
+
+   printf("Done searching\n");
 
    while (1) {
-      for (size_t idx=0; idx<(sizeof(KNOWN_SENSORS) / sizeof(KNOWN_SENSORS[0])); idx++) {
-         meassure_temp(&KNOWN_SENSORS[idx]);
-      }
-      printf("\n");
+      // for (size_t idx=0; idx<(sizeof(KNOWN_SENSORS) / sizeof(KNOWN_SENSORS[0])); idx++) {
+      //    meassure_temp(&KNOWN_SENSORS[idx]);
+      // }
+      // printf("\n");
+      HAL_Delay(POLL_DELAY);
    }
 }
 
