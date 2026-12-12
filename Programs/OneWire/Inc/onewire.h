@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "error_handler.h"
 
 #define SERIAL_LENGTH 6
 
@@ -27,13 +28,13 @@ typedef struct {
 
 void ow_send_bit(uint8_t value);
 uint8_t ow_recv_bit();
-uint8_t ow_reset();
+err_t ow_reset();
 void ow_init();
 void ow_send_byte(uint8_t value);
 uint8_t ow_recv_byte();
 void ow_recv_into(void* buf, size_t size);
 void ow_send_from(const void* buf, size_t size);
 void ow_set_power_mode(bool is_on);
-int ow_get_devices(sensor_rom_t* device_list, int max_devices);
+err_t ow_get_devices(sensor_rom_t* device_list, int max_devices, int* num_devices);
 
 #endif // ONEWIRE_H
