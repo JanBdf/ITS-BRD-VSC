@@ -165,8 +165,9 @@ int ow_get_devices(sensor_rom_t* device_list, int max_devices) {
 
       if (sensor_left) {
          *(uint64_t*)&device_list[num_sensors] = rbit_64(branch_state);
-         printf("Found sensor: ");
-         print_hex_arr(&device_list[num_sensors++], sizeof(device_list[0]));
+        //  printf("Found sensor: ");
+        //  print_hex_arr(&device_list[num_sensors], sizeof(device_list[0]));
+         num_sensors++;
 
          if (num_sensors >= max_devices) {
             printf("Max number of devices reached\n");

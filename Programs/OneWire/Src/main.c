@@ -7,6 +7,7 @@
  */
 /* Includes ------------------------------------------------------------------*/
 
+#include "LCD_Demos.h"
 #include "LCD_GUI.h"
 #include "LCD_Touch.h"
 #include "cmsis_armclang.h"
@@ -22,13 +23,21 @@
 #include "crc.h"
 #include "error.h"
 #include "general.h"
+#include "LCD_GUI.h"
+#include <stdio.h>
+#include "../IncLocal/LCD_Driver.h"
+#include "../IncLocal/LCD_Tools.h"
+#include "fontsFLASH.h"
+#include "LCD_Debug.h"
 
 #include "ds18b20.h"
 
 #define MAX_DEVICE_COUNT 8
+#define MAX_NUM_WIDTH 7
 
 static int num_sensors;
 static sensor_rom_t know_sensors[MAX_DEVICE_COUNT];
+static int lcd_y;
 
 uint32_t meassure_temp(const sensor_rom_t* sensor) {
    ow_reset();
@@ -50,7 +59,10 @@ uint32_t meassure_temp(const sensor_rom_t* sensor) {
    sensor_scratchpad_t scratchpad;
    ow_recv_into(&scratchpad, sizeof(sensor_scratchpad_t));
 
-   printf("%.02f\t", (double)((scratchpad.temp_msb << UINT8_BITS) | scratchpad.temp_lsb) / TEMP_FACTOR);
+   char lcd_buf[MAX_NUM_WIDTH];
+   sprintf(lcd_buf, "%.02f", (double)((scratchpad.temp_msb << UINT8_BITS) | scratchpad.temp_lsb) / TEMP_FACTOR);
+   lcdGotoXY(1, lcd_y++);
+   lcdPrintlnS(lcd_buf);
 
    return 0;
 }
@@ -59,6 +71,7 @@ int main(void) {
    initITSboard(); // Initialisierung des ITS Boards
 
    GUI_init(DEFAULT_BRIGHTNESS); // Initialisierung des LCD Boards mit Touch
+   //LCD_init(DEFAULT_BRIGHTNESS);
    TP_Init(false); // Initialisierung des LCD Boards mit Touch
    initTimer();
    ow_init();
@@ -66,10 +79,10 @@ int main(void) {
    num_sensors = ow_get_devices(know_sensors, MAX_DEVICE_COUNT);
 
    while (1) {
+      lcd_y = 1;
       for (int idx=0; idx<num_sensors; idx++) {
          meassure_temp(&know_sensors[idx]);
       }
-      printf("\n");
    }
 }
 
